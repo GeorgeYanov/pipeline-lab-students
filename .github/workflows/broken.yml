@@ -12,7 +12,7 @@ permissions:
   packages: write
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/DEMO-APP
+  IMAGE: ghcr.io/georgeyanov/pipeline-lab
 
 jobs:
   lint-test:
@@ -32,11 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build --build-arg APP_VERSION=${{ github.sha }} -t $IMAGE:${{ github.sha }} app
+        run: docker build --build-arg APP_VERSION="$GITHUB_SHA" -t "$IMAGE:task04-$GITHUB_SHA" app
       - name: Scan image with Trivy
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          image-ref: ${{ env.IMAGE }}:task04-${{ github.sha }}
           severity: CRITICAL
           exit-code: "1"
       - name: Push image
@@ -45,6 +45,4 @@ jobs:
           context: app
           push: true
           build-args: APP_VERSION=${{ github.sha }}
-          tags: |
-            ${{ env.IMAGE }}:${{ github.sha }}
-            ${{ env.IMAGE }}:latest
+          tags: ${{ env.IMAGE }}:task04-${{ github.sha }}
