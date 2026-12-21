@@ -1,0 +1,11 @@
+services:
+  postgres:
+    container_name: pipeline-lab-postgres
+  artifactory:
+    container_name: pipeline-lab-jcr
+    environment:
+      JF_SHARED_EXTRAJAVAOPTS: '-Xms512m -Xmx896m -XX:ActiveProcessorCount=2'
+      JF_ACCESS_EXTRAJAVAOPTS: '-Xms256m -Xmx640m -XX:ActiveProcessorCount=2'
+    ports: !override
+      - '127.0.0.1:18081:8081'
+      - '127.0.0.1:18082:8082'
