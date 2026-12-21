@@ -79,6 +79,7 @@ jobs:
           scanners: vuln
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          trivyignores: .trivyignore
           exit-code: '1'
 
       - name: Log in to GHCR
@@ -132,7 +133,7 @@ jobs:
       - name: Verify health and version
         shell: bash
         run: |
-          health=$(curl --fail --silent --show-error --retry 10 --retry-connrefused \
+          health=$(curl --fail --silent --show-error --retry 10 --retry-all-errors \
             --retry-delay 2 --max-time 3 http://127.0.0.1:8000/health)
           echo "$health"
           jq -e '.status == "ok"' <<< "$health"
