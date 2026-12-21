@@ -193,5 +193,3 @@ curl.exe -fsS http://localhost:8080/
 | Задание 8. Прогоны | [`main`](report-evidence/task08-main.jpg) · [`v1.0.0`](report-evidence/task08-v100.jpg) · [`v1.0.1`](report-evidence/task08-v101.jpg) |
 | Задания 6 и 7. Локальная проверка | [Вывод команд JCR](report-evidence/jcr-promotion.txt) · [Журнал повторного отката](report-evidence/rollback.txt) |
 | Задание 8. Приложение после отката | [`/health`](report-evidence/local-health.jpg) · [Версия на `/`](report-evidence/local-version.jpg) |
-
-Перед живым показом запустить проект `pipeline-lab` с Compose override из задания 6. Команды задания 7 переключают приложение на `1.0.1` и возвращают `1.0.0`.
