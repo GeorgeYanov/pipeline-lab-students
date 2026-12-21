@@ -106,3 +106,41 @@ jobs:
             fi
           done <<< "$TAGS"
           echo "image-ref=$IMAGE@$digest" >> "$GITHUB_OUTPUT"
+
+  smoke:
+    needs: docker
+    runs-on: ubuntu-latest
+    permissions:
+      packages: read
+    env:
+      IMAGE_REF: ${{ needs.docker.outputs.image-ref }}
+      EXPECTED_VERSION: ${{ needs.docker.outputs.version }}
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run the published image
+        id: container
+        run: |
+          docker pull "$IMAGE_REF"
+          docker run -d --name smoke-app -p 127.0.0.1:8000:8000 "$IMAGE_REF"
+
+      - name: Verify health and version
+        shell: bash
+        run: |
+          health=$(curl --fail --silent --show-error --retry 10 --retry-connrefused \
+            --retry-delay 2 --max-time 3 http://127.0.0.1:8000/health)
+          echo "$health"
+          jq -e '.status == "ok"' <<< "$health"
+
+          payload=$(curl --fail --silent --show-error --max-time 3 http://127.0.0.1:8000/)
+          echo "$payload"
+          jq -e --arg version "$EXPECTED_VERSION" '.version == $version' <<< "$payload"
+
+      - name: Show container logs on failure
+        if: ${{ failure() && steps.container.outcome == 'success' }}
+        run: docker logs smoke-app
