@@ -3,6 +3,7 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -15,6 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: app/requirements-dev.txt
       - run: pip install -r app/requirements-dev.txt
       - run: ruff check app
       - run: pytest app/tests -v
@@ -22,16 +25,83 @@ jobs:
   docker:
     needs: lint-test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image-ref: ${{ steps.publish.outputs.image-ref }}
+      version: ${{ steps.version.outputs.value }}
     env:
       IMAGE: ghcr.io/georgeyanov/pipeline-lab
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,format=long
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
+      - name: Set application version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$GITHUB_SHA"
+          fi
+          echo "value=$version" >> "$GITHUB_OUTPUT"
+
       - name: Build image
-        run: docker build --build-arg APP_VERSION="$GITHUB_SHA" -t "$IMAGE:$GITHUB_SHA" app
+        uses: docker/build-push-action@v6
+        with:
+          context: app
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=${{ steps.version.outputs.value }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.IMAGE }}:${{ github.sha }}
+          image-ref: ${{ env.IMAGE }}:sha-${{ github.sha }}
           scanners: vuln
           severity: CRITICAL
           exit-code: '1'
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the scanned image
+        id: publish
+        shell: bash
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          sha_tag="$IMAGE:sha-$GITHUB_SHA"
+          push_log=$(mktemp)
+          docker push "$sha_tag" | tee "$push_log"
+          digest=$(awk '$2 == "digest:" {print $3}' "$push_log")
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+
+          while IFS= read -r tag; do
+            if [[ "$tag" != "$sha_tag" ]]; then
+              docker push "$tag"
+            fi
+          done <<< "$TAGS"
+          echo "image-ref=$IMAGE@$digest" >> "$GITHUB_OUTPUT"
