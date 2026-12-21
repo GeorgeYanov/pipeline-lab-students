@@ -1,0 +1,20 @@
+Перед откатом
+PS> APP_VERSION=1.0.1
+PS> docker compose -f deploy/docker-compose.yml pull
+PS> docker compose -f deploy/docker-compose.yml up -d --no-build
+PS> curl.exe -fsS http://localhost:8080/health
+{"status":"ok"}
+PS> curl.exe -fsS http://localhost:8080/
+{"message":"Pipeline lab","service":"demo-app","version":"1.0.1"}
+Откат на 1.0.0
+PS> APP_VERSION=1.0.0
+PS> docker compose -f deploy/docker-compose.yml pull
+PS> docker compose -f deploy/docker-compose.yml up -d --no-build
+PS> curl.exe -fsS http://localhost:8080/health
+{"status":"ok"}
+PS> curl.exe -fsS http://localhost:8080/
+{"service":"demo-app","version":"1.0.0"}
+Время отката: 6,66 с
+PS> docker compose -f deploy/docker-compose.yml ps
+NAME       IMAGE                                                     STATUS
+demo-app   localhost:18081/docker-release-local/pipeline-lab:1.0.0   Up 1 second

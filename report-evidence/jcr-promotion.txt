@@ -1,0 +1,20 @@
+PS> docker pull localhost:18081/docker/georgeyanov/pipeline-lab:0.1.0
+0.1.0: Pulling from docker/georgeyanov/pipeline-lab
+Digest: sha256:b268ee64b6afb5c9d526b05520dec37e25edc76e5537b2a14f8e7e6410198a69
+Status: Image is up to date for localhost:18081/docker/georgeyanov/pipeline-lab:0.1.0
+localhost:18081/docker/georgeyanov/pipeline-lab:0.1.0
+PS> curl.exe -fsS http://localhost:18080/
+{"service":"demo-app","version":"0.1.0"}
+PS> jf rt docker-promote pipeline-lab docker-staging-local docker-release-local --source-tag=1.0.0 --copy=true --format=json
+{
+  "status_code": 200,
+  "message": "OK"
+}
+PS> jf rt docker-promote pipeline-lab docker-staging-local docker-release-local --source-tag=1.0.1 --copy=true --format=json
+{
+  "status_code": 200,
+  "message": "OK"
+}
+PS> jf rt s "docker-release-local/pipeline-lab/*/manifest.json"
+docker-release-local/pipeline-lab/1.0.0/manifest.json
+docker-release-local/pipeline-lab/1.0.1/manifest.json
